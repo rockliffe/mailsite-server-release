@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "commit": "8adb722c95d8e6f2e761c0e4e1d2da0c20404f56",
+  "scripts": {
+    "install": "03722ea792b66afd0c65808745e179147da3c039ab79d76a71ce76f5274c5c54",
+    "uninstall": "220d71a2c68a5c680ed020d55d8c4827e0ad58f528fdd3017dabec02378eee80"
+  }
+}
