@@ -1,0 +1,55 @@
+# Downloads the MailSite 11.2.113 installer, checks it and starts it with this
+# command's options: the version to install, or for example --package-path C:\MailSite.zip.
+# Everything else, from the questions to the uninstallation, is mailsite-installer.exe's.
+& {
+    $ErrorActionPreference = 'Stop'
+    $version = '11.2.113'
+    $expected = '0D66AFE37674A65C9270DCD956D8437BF2F0B4CCCCD50C7DDEC5E455C35E5546'
+    $address = "https://github.com/rockliffe/mailsite-server-release/releases/download/v$version/mailsite-installer.exe"
+
+    # -PackagePath and the script installer's other options are spelled --package-path here.
+    # -InstallTarget has no such name: the version stands alone. Windows PowerShell would
+    # run 'D:\Mail Site\' into the option after it, so the closing backslash goes.
+    $options = @(foreach ($option in $args) {
+        if ("$option" -match '^-InstallTarget:?$') { continue }
+        if ("$option" -cmatch '^-[A-Z][A-Za-z]+:?$') { ("$option".TrimEnd(':') -creplace '([A-Z])', '-$1').ToLowerInvariant() }
+        elseif ("$option" -match '\s') { "$option".TrimEnd('\') }
+        else { "$option" }
+    })
+    if ($options -notcontains '--gui' -and $options -notcontains '--preview') { $options = @('--console') + $options }
+
+    # Windows PowerShell 5.1 may offer only TLS 1.0, which GitHub refuses.
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+
+    $name = "MailSiteSetup-" + [Guid]::NewGuid().ToString("N")
+    $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+    if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        # Nothing without administrator rights may swap the program between the check and its
+        # start: only administrators and Windows may open the folder, from the moment it exists,
+        # and it is not in the user's own temporary folder, where the user could rename it.
+        $folder = Join-Path ([Environment]::GetFolderPath('Windows')) "Temp\$name"
+        $access = New-Object Security.AccessControl.DirectorySecurity
+        $access.SetSecurityDescriptorSddlForm('O:BAG:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)')
+        if ($PSVersionTable.PSVersion.Major -ge 6) {
+            [IO.FileSystemAclExtensions]::Create((New-Object IO.DirectoryInfo $folder), $access)
+        } else {
+            [void][IO.Directory]::CreateDirectory($folder, $access)
+        }
+    } else {
+        $folder = Join-Path ([IO.Path]::GetTempPath()) $name
+        [void](New-Item -ItemType Directory -Path $folder)
+    }
+    try {
+        $installer = Join-Path $folder 'mailsite-installer.exe'
+        Write-Host "Downloading the MailSite $version installer..."
+        $ProgressPreference = 'SilentlyContinue'
+        Invoke-WebRequest -UseBasicParsing -Uri $address -OutFile $installer
+        $actual = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash
+        if ($actual -ne $expected) {
+            throw "The downloaded installer is not the one MailSite $version was released with, so it was not started. Expected SHA-256 $expected, got $actual."
+        }
+        & $installer uninstall @options
+    } finally {
+        Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue
+    }
+} @args
