@@ -1,10 +1,10 @@
-# Downloads the MailSite 11.2.115 installer, checks it and starts it with this
+# Downloads the MailSite 11.2.116 installer, checks it and starts it with this
 # command's options: the version to install, or for example --package-path C:\MailSite.zip.
 # Everything else, from the questions to the uninstallation, is mailsite-installer.exe's.
 & {
     $ErrorActionPreference = 'Stop'
-    $version = '11.2.115'
-    $expected = '0AED07922C993E7BE074C4D3675FB6E280920B399A5EA8868596D9D5D4F955B6'
+    $version = '11.2.116'
+    $expected = '062BF54FCD55B4772DC21D5048A17D4EFBEF83828AA755CF1DBBB403FA259AFA'
     $address = "https://github.com/rockliffe/mailsite-server-release/releases/download/v$version/mailsite-installer.exe"
 
     # -PackagePath and the script installer's other options are spelled --package-path here.
@@ -47,6 +47,14 @@
         $actual = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash
         if ($actual -ne $expected) {
             throw "The downloaded installer is not the one MailSite $version was released with, so it was not started. Expected SHA-256 $expected, got $actual."
+        }
+        # Who made it, as Windows sees it. The certificate changes every few days, its name does not.
+        $signature = Get-AuthenticodeSignature -LiteralPath $installer
+        $signer = if ($signature.SignerCertificate) { $signature.SignerCertificate.Subject } else { 'nobody' }
+        $ours = $signer -like 'CN=Rockliffe Systems, O=Rockliffe Systems, *'
+        if ($signature.Status -ne 'Valid' -or -not $ours) {
+            $hint = if ($ours) { ' If this server gets no updates from Microsoft, it may lack the certificate Windows checks this with.' } else { '' }
+            throw "Windows does not confirm that Rockliffe Systems signed the downloaded installer, so it was not started. Signed by: $signer. Signature: $($signature.Status). $($signature.StatusMessage)$hint"
         }
         & $installer uninstall @options
     } finally {
