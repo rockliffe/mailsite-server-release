@@ -1,10 +1,10 @@
-# Downloads the MailSite 11.2.119 installer, checks it and starts it with this
+# Downloads the MailSite 11.2.120 installer, checks it and starts it with this
 # command's options: the version to install, or for example --package-path C:\MailSite.zip.
 # Everything else, from the questions to the uninstallation, is mailsite-installer.exe's.
 & {
     $ErrorActionPreference = 'Stop'
-    $version = '11.2.119'
-    $expected = 'B8FB53D0F2F593D344C4C55AA8CDF922B8C250B4C41F2C5E491B55458A10172E'
+    $version = '11.2.120'
+    $expected = 'BE159EB241FC837619CFC9129CEA9FC26B1D030D471A3CB541A78FAC09ED1C3D'
     $address = "https://github.com/rockliffe/mailsite-server-release/releases/download/v$version/mailsite-installer.exe"
 
     # -PackagePath and the script installer's other options are spelled --package-path here.
